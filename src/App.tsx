@@ -1,9 +1,11 @@
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Brush, Eraser } from "lucide-react";
 import { getEraserCursor } from "./assets/eraserCursor";
 
 type Tool = "brush" | "eraser";
 const eraserSize = 30;
+const brushSize = 5;
+const brushColor = "#3196c9";
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -14,16 +16,36 @@ function App() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (canvas) {
-      canvas.width = 800;
-      canvas.height = 400;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.lineCap = "round";
-        ctx.lineWidth = 5;
-        contextRef.current = ctx;
-      }
-    }
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    contextRef.current = ctx;
+
+    const resizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
+      const width = rect.width || 800;
+      const height = rect.height || 400;
+      const dpr = window.devicePixelRatio || 1;
+
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.globalCompositeOperation = "source-over";
+      ctx.strokeStyle = brushColor;
+      ctx.lineWidth = brushSize;
+    };
+
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
+    return () => window.removeEventListener("resize", resizeCanvas);
   }, []);
 
   useEffect(() => {
@@ -35,8 +57,8 @@ function App() {
       ctx.lineWidth = eraserSize;
     } else {
       ctx.globalCompositeOperation = "source-over";
-      ctx.strokeStyle = "#3196c9";
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = brushColor;
+      ctx.lineWidth = brushSize;
     }
   }, [tool]);
 
@@ -46,23 +68,39 @@ function App() {
     );
   };
 
-  const startDrawing = (event: MouseEvent<HTMLCanvasElement>) => {
+  const getCoordinates = (event: PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+  };
+
+  const startDrawing = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!tool) return;
-    const { offsetX, offsetY } = event.nativeEvent;
+    event.preventDefault();
+
+    const { x, y } = getCoordinates(event);
     contextRef.current?.beginPath();
-    contextRef.current?.moveTo(offsetX, offsetY);
+    contextRef.current?.moveTo(x, y);
+    event.currentTarget.setPointerCapture(event.pointerId);
     setIsDrawing(true);
   };
 
-  const draw = (event: MouseEvent<HTMLCanvasElement>) => {
+  const draw = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !tool) return;
-    const { offsetX, offsetY } = event.nativeEvent;
-    contextRef.current?.lineTo(offsetX, offsetY);
+    event.preventDefault();
+
+    const { x, y } = getCoordinates(event);
+    contextRef.current?.lineTo(x, y);
     contextRef.current?.stroke();
   };
 
-  const stopDrawing = () => {
+  const stopDrawing = (event?: PointerEvent<HTMLCanvasElement>) => {
     contextRef.current?.closePath();
+    if (event?.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
     setIsDrawing(false);
   };
 
@@ -75,13 +113,15 @@ function App() {
     <div className="container">
       <canvas
         ref={canvasRef}
-        onMouseDown={startDrawing}
-        onMouseMove={draw}
-        onMouseUp={stopDrawing}
-        onMouseLeave={stopDrawing}
+        onPointerDown={startDrawing}
+        onPointerMove={draw}
+        onPointerUp={stopDrawing}
+        onPointerLeave={stopDrawing}
+        onPointerCancel={stopDrawing}
         className="canvas"
         style={{ cursor: getCursor(tool) }}
       />
+
       <div className="tools-panel">
         <button
           onClick={() => toggleTool("brush")}
@@ -92,6 +132,7 @@ function App() {
           <Brush className="button-icon" />
           Кисть
         </button>
+
         <button
           onClick={() => toggleTool("eraser")}
           style={{
