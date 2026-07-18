@@ -3,13 +3,13 @@ import { Brush, Eraser } from "lucide-react";
 import { getEraserCursor } from "./assets/eraserCursor";
 
 type Tool = "brush" | "eraser";
+const eraserSize = 30;
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [tool, setTool] = useState<Tool | null>(null);
-  const eraserSize = 30;
   const eraserCursor = getEraserCursor(eraserSize);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ function App() {
       ctx.strokeStyle = "#3196c9";
       ctx.lineWidth = 5;
     }
-  }, [tool, eraserSize]);
+  }, [tool]);
 
   const toggleTool = (selectedTool: Tool) => {
     setTool((currentTool) =>
@@ -66,6 +66,11 @@ function App() {
     setIsDrawing(false);
   };
 
+  const getCursor = (tool: Tool | null) => {
+    if (!tool) return "not-allowed";
+    return tool === "brush" ? "crosshair" : eraserCursor;
+  };
+
   return (
     <div className="container">
       <canvas
@@ -75,13 +80,7 @@ function App() {
         onMouseUp={stopDrawing}
         onMouseLeave={stopDrawing}
         className="canvas"
-        style={{
-          cursor: tool
-            ? tool === "brush"
-              ? "crosshair"
-              : eraserCursor
-            : "not-allowed",
-        }}
+        style={{ cursor: getCursor(tool) }}
       />
       <div className="tools-panel">
         <button
