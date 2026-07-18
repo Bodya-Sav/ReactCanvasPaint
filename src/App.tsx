@@ -47,6 +47,7 @@ function App() {
   };
 
   const startDrawing = (event: MouseEvent<HTMLCanvasElement>) => {
+    if (!tool) return;
     const { offsetX, offsetY } = event.nativeEvent;
     contextRef.current?.beginPath();
     contextRef.current?.moveTo(offsetX, offsetY);
@@ -54,7 +55,7 @@ function App() {
   };
 
   const draw = (event: MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing) return;
+    if (!isDrawing || !tool) return;
     const { offsetX, offsetY } = event.nativeEvent;
     contextRef.current?.lineTo(offsetX, offsetY);
     contextRef.current?.stroke();
@@ -75,7 +76,11 @@ function App() {
         onMouseLeave={stopDrawing}
         className="canvas"
         style={{
-          cursor: tool === "brush" ? "crosshair" : eraserCursor,
+          cursor: tool
+            ? tool === "brush"
+              ? "crosshair"
+              : eraserCursor
+            : "not-allowed",
         }}
       />
       <div className="tools-panel">
